@@ -1,17 +1,14 @@
-# @title 🖥️ 1. Generate Source Code Aplikasi Web Interaktif (Streamlit) dengan Secure Email Gate & Multi-Tenant Isolated Storage
-# @markdown Eksekusi sel ini untuk membuat file `app.py` yang bersih dan sinkron sepenuhnya dengan database lisensi dinamis.
-
-import streamlit as st
-import pandas as pd
-import numpy as np
 import sqlite3
-import os
+import numpy as np
+import pandas as pd
+import streamlit as st
 
 st.set_page_config(
     page_title="Enterprise Healthcare Clinical Risk Engine",
     page_icon="🏥",
-    layout="wide"
+    layout="wide",
 )
+
 
 # ==========================================
 # 🔒 SECURITY ENGINE: DYNAMIC DATABASE-DRIVEN ALLOWLIST
@@ -23,9 +20,15 @@ def check_auth():
 
     if not st.session_state["authenticated"]:
         st.markdown("### 🏥 Enterprise CDSS & Risk Engine Security Gate")
-        st.info("Aplikasi ini dilindungi hak cipta intelektual. Silakan masukkan email terdaftar Anda untuk verifikasi lisensi.")
+        st.info(
+            "Aplikasi ini dilindungi hak cipta intelektual. "
+            "Silakan masukkan email terdaftar Anda untuk verifikasi lisensi."
+        )
 
-        email_input = st.text_input("Masukkan Email Lisensi Pembeli:", placeholder="contoh: pembeli@gmail.com")
+        email_input = st.text_input(
+            "Masukkan Email Lisensi Pembeli:",
+            placeholder="contoh: pembeli@gmail.com",
+        )
         if st.button("Verifikasi Lisensi & Masuk Aplikasi"):
             clean_email = email_input.strip().lower()
 
@@ -34,15 +37,32 @@ def check_auth():
             log_cursor = log_conn.cursor()
 
             # Pastikan tabel pendaftaran & log sudah siap
-            log_cursor.execute("CREATE TABLE IF NOT EXISTS registered_buyers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)")
-            log_cursor.execute("CREATE TABLE IF NOT EXISTS login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, email TEXT, status TEXT)")
+            log_cursor.execute(
+                "CREATE TABLE IF NOT EXISTS registered_buyers ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "email TEXT UNIQUE, "
+                "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+            )
+            log_cursor.execute(
+                "CREATE TABLE IF NOT EXISTS login_attempts ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, "
+                "email TEXT, "
+                "status TEXT)"
+            )
 
             # Periksa apakah email pembeli terdaftar di database
-            log_cursor.execute("SELECT 1 FROM registered_buyers WHERE email = ?", (clean_email,))
+            log_cursor.execute(
+                "SELECT 1 FROM registered_buyers WHERE email = ?",
+                (clean_email,),
+            )
             is_registered = log_cursor.fetchone()
 
             if is_registered:
-                log_cursor.execute("INSERT INTO login_attempts (email, status) VALUES (?, 'SUKSES_LOGIN')", (clean_email,))
+                log_cursor.execute(
+                    "INSERT INTO login_attempts (email, status) VALUES (?, 'SUKSES_LOGIN')",
+                    (clean_email,),
+                )
                 log_conn.commit()
                 log_conn.close()
 
@@ -51,11 +71,18 @@ def check_auth():
                 st.success(f"✅ Lisensi Aktif! Selamat Datang, {clean_email}.")
                 st.rerun()
             else:
-                log_cursor.execute("INSERT INTO login_attempts (email, status) VALUES (?, 'GAGAL_LISENSI_TIDAK_VALID')", (clean_email,))
+                log_cursor.execute(
+                    "INSERT INTO login_attempts (email, status) VALUES (?, 'GAGAL_LISENSI_TIDAK_VALID')",
+                    (clean_email,),
+                )
                 log_conn.commit()
                 log_conn.close()
-                st.error("❌ Lisensi tidak valid atau email Anda belum terdaftar di database kami. Silakan hubungi developer.")
+                st.error(
+                    "❌ Lisensi tidak valid atau email Anda belum terdaftar di database kami. "
+                    "Silakan hubungi developer."
+                )
         st.stop()  # Blokir akses eksekusi ke kode di bawah jika belum login
+
 
 # Jalankan gerbang keamanan
 check_auth()
@@ -63,8 +90,12 @@ check_auth()
 # ==========================================
 # 📂 MULTI-TENANT STORAGE ENGINE (Isolasi Data Per-Pembeli)
 # ==========================================
-# Membuat database SQLite khusus untuk pembeli ini secara persistent agar tidak bercampur dengan pembeli lain.
-buyer_db_name = f"db_tenant_{st.session_state['buyer_email'].replace('@', '_').replace('.', '_')}.db"
+safe_email = (
+    st.session_state["buyer_email"]
+    .replace("@", "_")
+    .replace(".", "_")
+)
+buyer_db_name = f"db_tenant_{safe_email}.db"
 conn = sqlite3.connect(buyer_db_name)
 
 # Sidebar untuk Parameter Medis
@@ -72,6 +103,7 @@ st.sidebar.header(f"👤 Pengguna: {st.session_state['buyer_email']}")
 if st.sidebar.button("Keluar / Logout 🔓"):
     st.session_state["authenticated"] = False
     st.session_state["buyer_email"] = ""
+    conn.close()
     st.rerun()
 
 st.sidebar.write("---")
@@ -92,7 +124,10 @@ cut_mod = st.sidebar.number_input("Cutoff Moderate Risk", value=0.35, step=0.05)
 cut_high = st.sidebar.number_input("Cutoff High Risk", value=0.65, step=0.05)
 
 st.title("🏥 Enterprise Healthcare Clinical Risk Engine & CDSS")
-st.markdown(f"**Platform Decision Support System & Risk Analytics Terintegrasi** | Database: `{buyer_db_name}`")
+st.markdown(
+    f"**Platform Decision Support System & Risk Analytics Terintegrasi** | "
+    f"Database: `{buyer_db_name}`"
+)
 
 # Simulasi Data Input Form atau File Upload
 tab1, tab2 = st.tabs(["Single Patient Entry", "Upload Batch Data (CSV/Excel)"])
@@ -111,11 +146,13 @@ with tab1:
     with col3:
         systolic = st.number_input("Sistolik BP (mmHg)", value=140)
         diastolic = st.number_input("Diastolik BP (mmHg)", value=90)
-        chronic_count = st.number_input("Jumlah Komorbiditas Kronis", min_value=0, max_value=10, value=1)
+        chronic_count = st.number_input(
+            "Jumlah Komorbiditas Kronis", min_value=0, max_value=10, value=1
+        )
 
     if st.button("Analisis Risiko Pasien"):
         # MAP
-        map_val = np.round(diastolic + (1/3) * (systolic - diastolic), 1)
+        map_val = np.round(diastolic + (1 / 3) * (systolic - diastolic), 1)
 
         # Flags
         flag_smk = 1 if smoker == "Ya" else 0
@@ -124,7 +161,13 @@ with tab1:
         flag_ob = 1 if bmi >= bmi_threshold else 0
 
         # Calculation
-        crs = (w_smoker * flag_smk) + (w_hba1c * flag_h) + (w_sbp * flag_bp) + (w_bmi * flag_ob) + (w_chr * chronic_count)
+        crs = (
+            (w_smoker * flag_smk)
+            + (w_hba1c * flag_h)
+            + (w_sbp * flag_bp)
+            + (w_bmi * flag_ob)
+            + (w_chr * chronic_count)
+        )
         crs = np.round(np.clip(crs, 0.0, 1.0), 4)
 
         # Category
@@ -142,16 +185,19 @@ with tab1:
         base_qx = 0.0005 * np.exp(0.06 * age)
         m_smk = 1.75 if flag_smk == 1 else 1.0
         m_bmi = 1.35 if flag_ob == 1 else 1.0
-        m_chr = 1.20 ** chronic_count
+        m_chr = 1.20**chronic_count
         adj_mort = np.round(np.clip(base_qx * m_smk * m_bmi * m_chr, 0.0, 0.99), 5)
 
-        st.write("--- ")
+        st.write("---")
         st.markdown(f"### Hasil Diagnosis & Analisis Risiko: **{name}**")
 
         res_col1, res_col2 = st.columns(2)
         with res_col1:
             st.metric("Composite Risk Score (CRS)", f"{crs}")
-            st.markdown(f"Kategori Risiko: <span style='color:{color}; font-weight:bold; font-size:20px;'>{category}</span>", unsafe_allow_html=True)
+            st.markdown(
+                f"Kategori Risiko: <span style='color:{color}; font-weight:bold; font-size:20px;'>{category}</span>",
+                unsafe_allow_html=True,
+            )
             st.write(f"**Mean Arterial Pressure (MAP):** {map_val} mmHg")
         with res_col2:
             st.metric("Adjusted Mortality Rate (qx)", f"{adj_mort:.5f}")
@@ -159,17 +205,15 @@ with tab1:
 
 with tab2:
     st.subheader("Proses Data Pasien Secara Massal")
-    st.info("Gunakan fitur ini untuk memproses file Excel/CSV berisi ratusan rekam medis sekaligus. Data yang Anda unggah disimpan terisolasi khusus di profil database Anda.")
+    st.info(
+        "Gunakan fitur ini untuk memproses file Excel/CSV berisi ratusan rekam medis sekaligus. "
+        "Data yang Anda unggah disimpan terisolasi khusus di profil database Anda."
+    )
     uploaded_file = st.file_uploader("Unggah File CSV Pasien", type=["csv"])
     if uploaded_file is not None:
         df = pd.read_csv(uploaded_file)
         st.write("Data Mentah:", df.head())
-        # Simpan ke tabel tenant
         df.to_sql("uploaded_data", conn, if_exists="append", index=False)
-        st.success(f"✅ Berhasil mengimpor {len(df)} data ke database aman Anda `{buyer_db_name}`.")
-"""
-
-with open("app.py", "w") as f:
-    f.write(streamlit_code)
-
-print("✅ File 'app.py' dengan pengaman email berbasis database dinamis berhasil diperbarui!")
+        st.success(
+            f"✅ Berhasil mengimpor {len(df)} data ke database aman Anda `{buyer_db_name}`."
+        )
