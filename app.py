@@ -9,9 +9,52 @@ st.set_page_config(
     layout="wide",
 )
 
+# ==========================================
+# 🔒 DAFTAR EMAIL YANG DIIZINKAN (FALLBACK JIKA SECRETS KOSONG)
+# ==========================================
+DEFAULT_ALLOWED_EMAILS = {
+    "rafifalfarizti@gmail.com",
+    # Tambah email pembeli lain di sini, huruf kecil semua
+}
+
+
+def get_allowed_emails() -> set[str]:
+    allowed = {e.strip().lower() for e in DEFAULT_ALLOWED_EMAILS if e.strip()}
+    try:
+        secret_emails = st.secrets.get("ALLOWED_EMAILS", [])
+        if isinstance(secret_emails, str):
+            secret_emails = [x.strip() for x in secret_emails.split(",")]
+        for email in secret_emails:
+            if str(email).strip():
+                allowed.add(str(email).strip().lower())
+    except Exception:
+        pass
+    return allowed
+
+
+def log_login_attempt(email: str, status: str) -> None:
+    try:
+        log_conn = sqlite3.connect("security_logs.db")
+        log_cursor = log_conn.cursor()
+        log_cursor.execute(
+            "CREATE TABLE IF NOT EXISTS login_attempts ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, "
+            "email TEXT, "
+            "status TEXT)"
+        )
+        log_cursor.execute(
+            "INSERT INTO login_attempts (email, status) VALUES (?, ?)",
+            (email, status),
+        )
+        log_conn.commit()
+        log_conn.close()
+    except Exception:
+        pass
+
 
 # ==========================================
-# 🔒 SECURITY ENGINE: DYNAMIC DATABASE-DRIVEN ALLOWLIST
+# 🔒 SECURITY ENGINE: ALLOWLIST-BASED GATE
 # ==========================================
 def check_auth():
     if "authenticated" not in st.session_state:
@@ -19,11 +62,18 @@ def check_auth():
         st.session_state["buyer_email"] = ""
 
     if not st.session_state["authenticated"]:
+        allowed_emails = get_allowed_emails()
+
         st.markdown("### 🏥 Enterprise CDSS & Risk Engine Security Gate")
         st.info(
             "Aplikasi ini dilindungi hak cipta intelektual. "
             "Silakan masukkan email terdaftar Anda untuk verifikasi lisensi."
         )
+
+        with st.expander("Lihat status allowlist aktif"):
+            st.write(f"Jumlah email terdaftar: **{len(allowed_emails)}**")
+            if not allowed_emails:
+                st.warning("Belum ada email di `ALLOWED_EMAILS` maupun `DEFAULT_ALLOWED_EMAILS`.")
 
         email_input = st.text_input(
             "Masukkan Email Lisensi Pembeli:",
@@ -32,56 +82,19 @@ def check_auth():
         if st.button("Verifikasi Lisensi & Masuk Aplikasi"):
             clean_email = email_input.strip().lower()
 
-            # KONEKSI KE SECURITY DATABASE UNTUK VALIDASI DINAMIS
-            log_conn = sqlite3.connect("security_logs.db")
-            log_cursor = log_conn.cursor()
-
-            # Pastikan tabel pendaftaran & log sudah siap
-            log_cursor.execute(
-                "CREATE TABLE IF NOT EXISTS registered_buyers ("
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                "email TEXT UNIQUE, "
-                "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
-            )
-            log_cursor.execute(
-                "CREATE TABLE IF NOT EXISTS login_attempts ("
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                "timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, "
-                "email TEXT, "
-                "status TEXT)"
-            )
-
-            # Periksa apakah email pembeli terdaftar di database
-            log_cursor.execute(
-                "SELECT 1 FROM registered_buyers WHERE email = ?",
-                (clean_email,),
-            )
-            is_registered = log_cursor.fetchone()
-
-            if is_registered:
-                log_cursor.execute(
-                    "INSERT INTO login_attempts (email, status) VALUES (?, 'SUKSES_LOGIN')",
-                    (clean_email,),
-                )
-                log_conn.commit()
-                log_conn.close()
-
+            if clean_email and clean_email in allowed_emails:
+                log_login_attempt(clean_email, "SUKSES_LOGIN")
                 st.session_state["authenticated"] = True
                 st.session_state["buyer_email"] = clean_email
                 st.success(f"✅ Lisensi Aktif! Selamat Datang, {clean_email}.")
                 st.rerun()
             else:
-                log_cursor.execute(
-                    "INSERT INTO login_attempts (email, status) VALUES (?, 'GAGAL_LISENSI_TIDAK_VALID')",
-                    (clean_email,),
-                )
-                log_conn.commit()
-                log_conn.close()
+                log_login_attempt(clean_email, "GAGAL_LISENSI_TIDAK_VALID")
                 st.error(
-                    "❌ Lisensi tidak valid atau email Anda belum terdaftar di database kami. "
+                    "❌ Lisensi tidak valid atau email Anda belum terdaftar. "
                     "Silakan hubungi developer."
                 )
-        st.stop()  # Blokir akses eksekusi ke kode di bawah jika belum login
+        st.stop()
 
 
 # Jalankan gerbang keamanan
