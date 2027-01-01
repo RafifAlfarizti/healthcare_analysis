@@ -13,7 +13,7 @@ st.set_page_config(
 # 🔒 DAFTAR EMAIL YANG DIIZINKAN (FALLBACK JIKA SECRETS KOSONG)
 # ==========================================
 DEFAULT_ALLOWED_EMAILS = {
-    "rafifalfarizti@gmail.com",
+    "rafifalfarizti@gmail.com","pembeli1@gmail.com"
     # Tambah email pembeli lain di sini, huruf kecil semua
 }
 
