@@ -1,7 +1,7 @@
 # @title 🖥️ 1. Generate Source Code Aplikasi Web Interaktif (Streamlit) dengan Secure Email Gate & Multi-Tenant Isolated Storage
 # @markdown Eksekusi sel ini untuk membuat file `app.py` yang bersih dan sinkron sepenuhnya dengan database lisensi dinamis.
 
-streamlit_code = """import streamlit as st
+import streamlit as st
 import pandas as pd
 import numpy as np
 import sqlite3
